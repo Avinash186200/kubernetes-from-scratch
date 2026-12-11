@@ -134,7 +134,7 @@ port; `HTTP probe failed with statuscode: 404` means a wrong path. Use named por
 
 | Symptom | Cause |
 |---|---|
-| `violates PodSecurity "restricted:latest"` on create | the pod does not set `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` or `seccompProfile`. The error lists which |
+| `violates PodSecurity "restricted:v1.35"` on create | the pod does not set `runAsNonRoot`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` or `seccompProfile`. The error lists which |
 | HPA shows `cpu: <unknown>/50%` | metrics-server not ready yet (wait ~30 s), the pods are new, or the container has no CPU request |
 | Ingress returns 404 | the `Host` header does not match the rule. Send `-H 'Host: kfs.localhost'` |
 | Ingress returns 503 | the Service has no ready endpoints: `kubectl -n kfs get endpointslices` |

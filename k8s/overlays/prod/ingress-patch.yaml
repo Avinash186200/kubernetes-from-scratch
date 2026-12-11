@@ -1,3 +1,6 @@
+# The base sets ingressClassName: nginx, which is ingress-nginx, a controller that
+# was retired in March 2026. On a new cluster, route with Gateway API instead; see
+# the Gateway API item in ROADMAP.md.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

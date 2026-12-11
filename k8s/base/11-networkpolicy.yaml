@@ -1,5 +1,5 @@
 # Step 11: deny all traffic in the namespace, then allow only what is needed.
-#   ingress-nginx -> app:8000, app -> postgres:5432, backup -> postgres:5432,
+#   ingress-nginx controller -> app:8000, app -> postgres:5432, backup -> postgres:5432,
 #   every pod -> cluster DNS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -41,9 +41,14 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
+        # Only the controller pods, not every pod in the ingress-nginx namespace.
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+              app.kubernetes.io/component: controller
       ports:
         - protocol: TCP
           port: 8000
