@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -26,7 +26,7 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Install kubectl and kubeconform (pinned, checksum-verified)
         run: |
-          bash scripts/install-tools.sh
+          TOOLS="kubectl kubeconform" bash scripts/install-tools.sh
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - name: ruff
         run: |
@@ -44,7 +44,7 @@ jobs:
         run: docker run --rm -i hadolint/hadolint:v2.16.1 < app/Dockerfile
       - name: No Secret objects or .env files tracked
         run: |
-          if git ls-files | grep -E '(^|/)\.env$|\.key$|\.pem$'; then
+          if git ls-files | grep -E '\.env$|(^|/)\.env\.[^/]+$|\.key$|\.pem$' | grep -vE '(^|/)\.env\.example$'; then
             echo "secret-looking file is tracked"; exit 1
           fi
 
@@ -52,15 +52,15 @@ jobs:
     name: e2e on kind
     needs: static
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15 # about 8-10 minutes expected
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - name: Install kind, kubectl and kubeconform (pinned, checksum-verified)
+      - name: Install kind and kubectl (pinned, checksum-verified)
         run: |
-          bash scripts/install-tools.sh
+          TOOLS="kind kubectl" bash scripts/install-tools.sh
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - name: Create cluster, install ingress-nginx and metrics-server
         run: make cluster-up
@@ -70,13 +70,13 @@ jobs:
         run: make deploy
       - name: Smoke test through the Ingress
         run: make test
-      - name: Rolling update, broken rollout, rollback
-        run: make rollout-demo
-      - name: Load test; the HPA must scale out
+      - name: Load test; the HPA must scale out (before the rollout demo, so pods already have metrics)
         env:
           EXPECT_SCALE: "1"
-          DURATION: "120"
+          DURATION: "60"
         run: make load-test
+      - name: Rolling update, broken rollout, rollback
+        run: make rollout-demo
       - name: Diagnostics
         if: failure()
         run: |

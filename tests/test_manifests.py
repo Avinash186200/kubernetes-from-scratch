@@ -157,11 +157,14 @@ def test_namespace_enforces_restricted_pod_security():
     assert ns["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(), reason="needs a git checkout")
 def test_no_secret_objects_or_env_files_are_tracked():
     tracked = subprocess.run(
         ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout.split()
-    assert not [f for f in tracked if f.endswith(".env") or f.endswith(".key")]
+    env_like = re.compile(r"(\.env$|(^|/)\.env\.[^/]+$|\.key$|\.pem$)")
+    leaked = [f for f in tracked if env_like.search(f) and not f.endswith("/.env.example")]
+    assert not leaked
     for f in tracked:
         if f.endswith((".yaml", ".yml")):
             for obj in _load(ROOT / f):
