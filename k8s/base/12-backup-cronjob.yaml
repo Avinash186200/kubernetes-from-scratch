@@ -1,0 +1,85 @@
+# Step 12: a nightly pg_dump into its own volume, keeping 7 days of dumps.
+# Run one now with:
+#   kubectl -n kfs create job --from=cronjob/db-backup db-backup-manual
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-backups
+  labels:
+    app.kubernetes.io/name: db-backup
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  labels:
+    app.kubernetes.io/name: db-backup
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid # never two dumps at once
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: db-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pg-dump
+              image: postgres:16.16-alpine # same major version as the server
+              envFrom:
+                - secretRef:
+                    name: app-db
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: KEEP_DAYS
+                  value: "7"
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  export PGPASSWORD="$POSTGRES_PASSWORD"
+                  out="/backups/app-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$out.tmp"
+                  mv "$out.tmp" "$out"
+                  echo "backup written: $out ($(wc -c < "$out") bytes)"
+                  find /backups -name '*.dump' -mtime +"$KEEP_DAYS" -print -delete
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: db-backups

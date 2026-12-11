@@ -1,0 +1,13 @@
+# Step 10: during a voluntary disruption (node drain, cluster upgrade), keep
+# at least one app pod running. It does not protect against a node crash.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kfs-app
+  labels:
+    app.kubernetes.io/name: kfs-app
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kfs-app
