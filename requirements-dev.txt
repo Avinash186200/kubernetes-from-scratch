@@ -1,0 +1,6 @@
+-r app/requirements.txt
+pytest>=8
+httpx>=0.27
+ruff>=0.6
+PyYAML>=6.0
+yamllint>=1.35

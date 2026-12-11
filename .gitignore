@@ -1,0 +1,15 @@
+# secrets and local config
+.env
+*.key
+*.pem
+kubeconfig*
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# local tool downloads
+bin/
