@@ -34,8 +34,9 @@ make rollout-demo
 ```
 
 It builds `kfs-app:dev-v2` (same code, `APP_VERSION=1.1.0`), loads it into kind and
-runs the script. A background loop calls the app through the Ingress five times a
-second the whole time, and counts every response that is not 200. Then:
+runs the script. A background loop calls the app through the Ingress the whole time,
+pausing 0.2 s between requests (about 3 requests a second in my runs), and counts
+every response that is not 200. Then:
 
 1. **Update** to v2: `kubectl set image ...`, then `kubectl rollout status`. The app
    now reports 1.1.0.
@@ -45,7 +46,7 @@ second the whole time, and counts every response that is not 200. Then:
 3. **Roll back**: `kubectl rollout undo` returns to the previous ReplicaSet (v2).
 4. **Back to git**: `kubectl apply -k k8s/overlays/dev` puts the declared image back.
 
-A run on my laptop, trimmed:
+One run on my laptop, trimmed (the README's results table is from a different run):
 
 ```
 == 3. roll out a broken image (kfs-app:does-not-exist): the rollout should stall
@@ -75,9 +76,10 @@ The script sets the `kubernetes.io/change-cause` annotation after each change, s
 
 ## Rollback in real life
 
-`kubectl rollout undo` is the fastest fix at 3 a.m. Kubernetes even warns you that it
-does not update the `last-applied` annotation that `kubectl apply` uses. So the
-cluster no longer matches git. The lasting fix is to revert the change in git and let
+`kubectl rollout undo` is the fastest fix at 3 a.m. But it does not update the
+`kubectl.kubernetes.io/last-applied-configuration` annotation that `kubectl apply`
+uses, so the cluster no longer matches git. (In my runs, kubectl 1.36 printed a
+warning saying so; do not count on every version doing that.) The lasting fix is to revert the change in git and let
 the pipeline (or GitOps controller) apply it. That is why the demo ends with step 4.
 
 Next: [Step 9. HorizontalPodAutoscaler](09-hpa.md)

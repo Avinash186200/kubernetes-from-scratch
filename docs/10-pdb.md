@@ -41,10 +41,15 @@ kubectl --context kind-kfs -n kfs get pdb
 ```
 
 `ALLOWED DISRUPTIONS` is how many pods may be evicted right now. With 2 ready pods,
-it is 1. Scale to 1 and it drops to 0:
+it is 1. With only one pod it would be 0, but the HPA keeps at least 2, so to see
+that you have to remove the HPA first:
 
 ```bash
+kubectl --context kind-kfs -n kfs delete hpa kfs-app
+kubectl --context kind-kfs -n kfs scale deployment/kfs-app --replicas=1
 kubectl --context kind-kfs -n kfs get pdb kfs-app -o jsonpath='{.status.disruptionsAllowed}{"\n"}'
+# 0
+make deploy     # puts the HPA back; it scales to 2 again
 ```
 
 On a one-node kind cluster I cannot show a real drain (the pods have nowhere to go).

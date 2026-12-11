@@ -13,7 +13,8 @@ object at a time. No cloud account and no real credentials needed.
 ## Scenario
 
 A small team runs one service on one VM with Docker Compose (the previous repo in
-this series, docker-compose-production-stack). Traffic now varies through the day,
+this series,
+[docker-compose-production-stack](https://github.com/Avinash186200/docker-compose-production-stack)). Traffic now varies through the day,
 and the team wants deploys without downtime and a second machine for failover. They
 are moving to Kubernetes, but nobody on the team has run it. Before they touch a paid
 cluster, they want to learn each object on a laptop: what it does, why it is there,
@@ -72,16 +73,22 @@ The image is multi-stage and runs as uid 10001.
 
 Measured on one Windows laptop: Docker Desktop (engine 29.7.2), kind v0.33.0,
 Kubernetes 1.35.8. Data is the app's own demo notes and synthetic load from the
-included load generator, nothing else.
+included load generator, nothing else. Every timing and request count below is **one
+run on one laptop**, not an average. The step pages in `docs/` quote other single
+runs, so their numbers differ a little.
+
+Kubernetes 1.35.8 is the 1.35 node image that kind v0.33.0 publishes. The latest
+1.35 patch is 1.35.12; kind has no image for it yet, so I stay on 1.35.8.
 
 | Check | Command | Result |
 |---|---|---|
 | Create cluster + ingress-nginx + metrics-server | `make cluster-up` | 2 min 33 s first time (image pulls), 1 min 9 s after |
-| App image size (multi-stage, non-root) | `docker image inspect kfs-app:dev -f '{{.Size}}'` | 65.7 MB, uid 10001 |
-| Apply the dev overlay and wait for ready | `make deploy` | 12 s (images already on the node) |
-| Smoke test: Ingress, non-root + read-only root FS, HPA metrics, NetworkPolicy, backup and restore | `make test` | `SMOKE OK`; unlabelled pod to Postgres: `blocked: TimeoutError`; restore brought back the pre-backup note and dropped the later one |
-| Rolling update to v2, broken image, rollback, re-apply | `make rollout-demo` | 233 background requests through the Ingress, **0 failed**; broken rollout stalled in `ImagePullBackOff` while both old pods kept serving |
-| HPA under load (8 threads, `/work?ms=100`, 120 s) | `make load-test` | 2 to 5 pods about 60 s after load started; 5181 requests, 0 errors, p50 171 ms, p95 308 ms; all 5 pods answered |
+| App image size (multi-stage, non-root) | `docker image ls kfs-app:dev` | 65.7 MB compressed (content size, containerd image store); 275 MB unpacked on disk; runs as uid 10001 |
+| Apply the dev overlay and wait for ready | `make deploy` | 12 s, one run, with the app and Postgres images already on the node |
+| Smoke test: Ingress, non-root, root filesystem mounted `ro`, HPA metrics, Postgres's NetworkPolicy, backup and restore | `make test` | `SMOKE OK`; a probe pod given egress to Postgres is refused by Postgres's ingress rule: `blocked: TimeoutError`; restore brought back the pre-backup note and dropped the later one |
+| The smoke test can fail (mutation checks) | `readOnlyRootFilesystem: false`, then `make test`; Postgres policy set to `ingress: [{}]`, then `make test` | both fail as they should: `root filesystem is not mounted read-only`, and `CONNECTED: the policy did not block` |
+| Rolling update to v2, broken image, rollback, re-apply | `make rollout-demo` | one run: 233 background requests through the Ingress, **0 failed**; broken rollout stalled in `ImagePullBackOff` while both old pods kept serving |
+| HPA under load (8 threads, `/work?ms=100`, 120 s) | `make load-test` | one run: 2 to 5 pods about 60 s after load started; 5181 requests, 0 errors, p50 171 ms, p95 308 ms; all 5 pods answered |
 | HPA scale-down after load | `kubectl describe hpa kfs-app` | back to 2 pods about 1 to 2 min after load stopped (60 s window) |
 | Schema validation, strict, Kubernetes 1.35.8 | `make validate` | base, dev, prod: 19 resources each, 0 invalid |
 | Python tests (API, load generator, manifest rules) | `make unit` | 45 passed |

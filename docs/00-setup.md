@@ -1,5 +1,9 @@
 # Step 0. Set up a local cluster
 
+This guide continues
+[docker-compose-production-stack](https://github.com/Avinash186200/docker-compose-production-stack),
+which runs the same kind of app with Docker Compose on one host.
+
 **What:** a one-node Kubernetes cluster on your laptop, with an Ingress controller
 and metrics-server. **Why:** everything in this guide runs locally. No cloud
 account, no bill, no real credentials.
@@ -65,7 +69,9 @@ the node, so no registry is needed. Because the tag is not `latest`,
 
 The [Dockerfile](../app/Dockerfile) has two stages. The first installs the
 dependencies into a virtualenv. The second copies only that virtualenv and the source
-into a clean slim image, and runs as uid 10001. The result is about 66 MB.
+into a clean slim image, and runs as uid 10001. The result is 65.7 MB compressed
+(the content size `docker image ls` shows with the containerd image store) and
+275 MB unpacked on disk.
 
 ## Two ways through this guide
 

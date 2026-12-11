@@ -50,7 +50,8 @@ make load-test     # 8 threads, 120 s, GET /work?ms=100 through the Ingress
 
 The load generator is [`app/src/kfsapp/loadgen.py`](../app/src/kfsapp/loadgen.py),
 about 120 lines of standard-library Python. The script prints the HPA every 15 s.
-A run on my laptop:
+One run on my laptop (the README's results table is from a different run, so the
+numbers differ a little):
 
 ```
 [ 15s] kfs-app   Deployment/kfs-app   cpu: <unknown>/50%   2     5     2
