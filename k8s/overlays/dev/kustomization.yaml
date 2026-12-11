@@ -1,0 +1,26 @@
+# Dev overlay: what `make deploy` and CI apply to the local kind cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: dev
+    includeSelectors: false
+
+# The image is built locally and loaded into kind with `make build load`.
+images:
+  - name: kfs-app
+    newTag: dev
+
+patches:
+  # Run the backup only when asked (kubectl create job --from=cronjob/db-backup ...).
+  - target:
+      kind: CronJob
+      name: db-backup
+    patch: |-
+      - op: add
+        path: /spec/suspend
+        value: true

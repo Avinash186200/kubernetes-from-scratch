@@ -1,0 +1,45 @@
+# Prod overlay: the shape a real cluster would get. CI builds and validates it,
+# but nothing here applies it. The image, host and storage values are examples.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: kfs-prod
+
+resources:
+  - ../../base
+
+labels:
+  - pairs:
+      app.kubernetes.io/environment: prod
+    includeSelectors: false
+
+images:
+  - name: kfs-app
+    newName: registry.example.com/kfs-app
+    newTag: 1.0.0 # pin a version; in a real pipeline, pin the digest too
+
+patches:
+  - path: deployment-patch.yaml
+  - path: hpa-patch.yaml
+  - path: ingress-patch.yaml
+  - target:
+      kind: PodDisruptionBudget
+      name: kfs-app
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+  - target:
+      kind: StatefulSet
+      name: postgres
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 20Gi
+  - target:
+      kind: PersistentVolumeClaim
+      name: db-backups
+    patch: |-
+      - op: replace
+        path: /spec/resources/requests/storage
+        value: 20Gi

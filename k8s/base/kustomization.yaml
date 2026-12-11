@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Every object lands in this namespace unless an overlay changes it.
+namespace: kfs
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: kfs
+    includeSelectors: false
+
+resources:
+  - 01-namespace.yaml
+  - 02-configmap.yaml
+  # 03: the Secret is generated below from .env
+  - 04-postgres.yaml
+  - 05-deployment.yaml
+  - 06-service.yaml
+  - 07-ingress.yaml
+  # 08: rolling updates are configured in 05-deployment.yaml
+  - 09-hpa.yaml
+  - 10-pdb.yaml
+  - 11-networkpolicy.yaml
+  - 12-backup-cronjob.yaml
+
+# Step 3: build the Secret from a local, gitignored .env file. Kustomize adds a
+# hash of the content to the name, so changing the password rolls the pods.
+secretGenerator:
+  - name: app-db
+    envs:
+      - .env

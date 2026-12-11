@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kfs-app
+spec:
+  tls:
+    - hosts: ["kfs.example.com"]
+      secretName: kfs-tls # issued by a certificate controller, never committed
+  rules:
+    - host: kfs.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kfs-app
+                port:
+                  name: http
