@@ -11,7 +11,7 @@
    make cluster-down
    ```
 
-   In CI, the static job takes about 2 minutes and the e2e job about 8 to 10 minutes
+   In CI, the static job takes under a minute and the e2e job about 5 to 6 minutes (first run: 19 s and 5 min 24 s)
    (its timeout is 15). Locally, `make cluster-up` takes 1 to 3 minutes and the rest
    about 5 minutes on a laptop.
 
