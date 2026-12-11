@@ -1,0 +1,22 @@
+# Cluster add-ons the guide needs, at pinned versions:
+#   ingress-nginx  - the Ingress controller (step 7)
+#   metrics-server - CPU and memory metrics for the HPA (step 9)
+# Keep the versions in step with scripts/versions.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.15.1/deploy/static/provider/kind/deploy.yaml
+  - https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+
+patches:
+  # kind's kubelets use self-signed serving certificates. Fine on a laptop,
+  # never in a real cluster.
+  - target:
+      kind: Deployment
+      name: metrics-server
+      namespace: kube-system
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --kubelet-insecure-tls
