@@ -1,0 +1,22 @@
+# Step 7: HTTP routing from outside the cluster, handled by ingress-nginx.
+# On kind, host port 8080 maps to the controller, so:
+#   curl -H 'Host: kfs.localhost' http://127.0.0.1:8080/
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kfs-app
+  labels:
+    app.kubernetes.io/name: kfs-app
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: kfs.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kfs-app
+                port:
+                  name: http

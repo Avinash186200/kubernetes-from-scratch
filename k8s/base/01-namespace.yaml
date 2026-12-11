@@ -1,0 +1,11 @@
+# Step 1: a namespace to hold everything in this guide.
+# The Pod Security labels make the API server reject any pod that is not
+# "restricted": non-root, no privilege escalation, all capabilities dropped.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kfs
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted

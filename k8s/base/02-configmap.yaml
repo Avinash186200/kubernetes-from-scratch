@@ -1,0 +1,10 @@
+# Step 2: plain settings. Anything that is not a secret goes here.
+# The app reads these as environment variables (envFrom in the Deployment).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  WORK_MAX_MS: "200"

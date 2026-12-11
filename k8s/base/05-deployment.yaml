@@ -1,0 +1,91 @@
+# Step 5: the app. Requests and limits, three kinds of probe, a locked-down
+# container, and a rolling update that never drops below the current pod count.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kfs-app
+  labels:
+    app.kubernetes.io/name: kfs-app
+spec:
+  # No "replicas" on purpose: the HorizontalPodAutoscaler (step 9) owns it.
+  # Without an HPA, Kubernetes starts one pod.
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1 # start one new pod before stopping an old one
+      maxUnavailable: 0 # never go below the current number of ready pods
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kfs-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kfs-app
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: kfs-app:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-db
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # Startup: give the process up to 60 s to start before the other probes begin.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # Liveness: restart the container if the process hangs. Never checks the DB.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Readiness: take the pod out of the Service while the DB does not answer.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5 # let the Service and Ingress stop routing here first
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

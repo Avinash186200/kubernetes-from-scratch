@@ -1,0 +1,16 @@
+# Step 6: a stable virtual IP and DNS name (kfs-app.kfs.svc) in front of the
+# app pods. Only pods that pass their readiness probe receive traffic.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kfs-app
+  labels:
+    app.kubernetes.io/name: kfs-app
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kfs-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
