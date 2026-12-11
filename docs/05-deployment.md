@@ -51,8 +51,11 @@ containers[].securityContext:     # container level
   capabilities: {drop: ["ALL"]}
 ```
 
-This meets the namespace's `restricted` rule. The root filesystem is read-only, so an
-attacker cannot drop a file into the image. `/tmp` is a small `emptyDir` for
+This meets the namespace's `restricted` rule. The root filesystem is mounted
+read-only, so an attacker cannot drop a file into the image. The smoke test checks the
+mount itself (the `/` line in `/proc/mounts` must say `ro`). A test that only tries to
+write a file would prove nothing here: the app runs as uid 10001, so writing to a
+root-owned folder fails even on a writable filesystem. `/tmp` is a small `emptyDir` for
 anything that needs scratch space. `automountServiceAccountToken: false`, because the
 app never calls the Kubernetes API.
 

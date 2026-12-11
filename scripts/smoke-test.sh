@@ -30,10 +30,11 @@ grep -q "$stamp" <<<"$(icurl "$INGRESS_URL/notes?limit=5")" || fail "note not re
 say "container hardening"
 uid="$(kn exec deploy/kfs-app -c app -- id -u)"
 [[ "$uid" == "10001" ]] || fail "app runs as uid $uid, expected 10001"
-if kn exec deploy/kfs-app -c app -- sh -c 'touch /srv/x' 2>/dev/null; then
-  fail "app root filesystem is writable"
-fi
-echo "uid $uid, read-only root filesystem"
+# Read the mount table, not a write test: a write to a root-owned folder fails
+# for a non-root user even when the filesystem itself is writable.
+kn exec deploy/kfs-app -c app -- sh -c "grep -Eq '^[^ ]+ / [^ ]+ ro[ ,]' /proc/mounts" \
+  || fail "app root filesystem is not mounted read-only"
+echo "uid $uid, root filesystem mounted read-only"
 
 say "HPA has CPU metrics (metrics-server works)"
 hpa_cpu() { kn get hpa kfs-app -o jsonpath='{.status.currentMetrics[0].resource.current.averageUtilization}'; }
@@ -41,8 +42,29 @@ hpa_has_metric() { [[ -n "$(hpa_cpu)" ]]; }
 retry 40 5 hpa_has_metric || fail "HPA has no CPU metric after 200 s"
 echo "current CPU utilisation: $(hpa_cpu)% of request; replicas: $(kn get hpa kfs-app -o jsonpath='{.status.currentReplicas}')"
 
-say "NetworkPolicy: a pod without an allowed label cannot reach Postgres"
+say "NetworkPolicy: Postgres refuses a pod that is not the app or the backup"
+# Test-only policy: give the probe pod egress to Postgres, so the only rule that
+# can block it is Postgres's own ingress policy (postgres-from-app-and-backup).
 kn delete pod np-probe --ignore-not-found --wait=true >/dev/null
+kn apply -f - >/dev/null <<YAML
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: test-np-probe-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: np-probe
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+YAML
 kn apply -f - <<YAML
 apiVersion: v1
 kind: Pod
@@ -85,10 +107,12 @@ spec:
         readOnlyRootFilesystem: true
         capabilities: {drop: ["ALL"]}
 YAML
-kn wait pod/np-probe --for=jsonpath='{.status.phase}'=Succeeded --timeout=90s \
-  || { kn logs pod/np-probe >&2 || true; fail "probe pod reached Postgres or did not finish"; }
-kn logs pod/np-probe
+probe_ok=1
+kn wait pod/np-probe --for=jsonpath='{.status.phase}'=Succeeded --timeout=90s >/dev/null || probe_ok=0
+kn logs pod/np-probe || true
 kn delete pod np-probe --wait=false >/dev/null
+kn delete networkpolicy test-np-probe-egress --ignore-not-found >/dev/null
+((probe_ok)) || fail "probe pod reached Postgres, or did not finish"
 
 say "backup and restore round trip"
 # The note written above ($stamp) is in the backup; a note written after it is not.
