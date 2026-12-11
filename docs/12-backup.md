@@ -23,6 +23,7 @@ laptop; I start it by hand.
 | `successfulJobsHistoryLimit: 3` | keep a few finished Jobs, so their logs can be read |
 | same `postgres:16.16-alpine` image | `pg_dump` must not be older than the server |
 | write to `.tmp`, then `mv` | a half-written file never looks like a good dump |
+| `trap` removes the `.tmp`; stale `.tmp` files older than 15 min are deleted | a failed or killed run does not leave junk on the volume |
 
 The Job pod gets the password from the same `app-db` Secret. It runs as uid 70 with
 a read-only root filesystem, and a NetworkPolicy lets it reach Postgres and nothing
@@ -46,10 +47,24 @@ make restore                          # scripts/restore.sh: newest dump, asks fi
 make restore FILE=app-20261211T062726Z.dump
 ```
 
-[`scripts/restore.sh`](../scripts/restore.sh) starts a pod that mounts the
-`db-backups` volume read-only and runs
+[`scripts/restore.sh`](../scripts/restore.sh) first works out which dump it will use
+(the newest, or `FILE`, which must look like `app-YYYYMMDDTHHMMSSZ.dump`) and prints
+it. Then it asks. Without a terminal it stops and tells you to set `YES=1`. Then it
+starts a pod that mounts the `db-backups` volume read-only and runs
 `pg_restore --clean --if-exists --single-transaction`. One transaction means a failed
-restore changes nothing. Two details:
+restore changes nothing.
+
+**Anything written after the dump is lost.** To stop new writes during the restore,
+scale the app to 0 first (the HPA leaves a Deployment alone while it has 0 replicas),
+and back to 2 after:
+
+```bash
+kubectl --context kind-kfs -n kfs scale deployment/kfs-app --replicas=0
+make restore
+kubectl --context kind-kfs -n kfs scale deployment/kfs-app --replicas=2
+```
+
+Two more details:
 
 - The pod carries the backup job's label, `app.kubernetes.io/name: db-backup`. Without
   it, the NetworkPolicy from step 11 would block the pod from Postgres.

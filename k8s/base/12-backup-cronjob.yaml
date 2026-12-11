@@ -59,7 +59,12 @@ spec:
               args:
                 - |
                   export PGPASSWORD="$POSTGRES_PASSWORD"
+                  # A run killed mid-dump leaves a .tmp file. Jobs stop after 600 s,
+                  # so any .tmp older than 15 minutes is stale.
+                  find /backups -name '*.tmp' -mmin +15 -print -delete
                   out="/backups/app-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  trap 'rm -f "$out.tmp"' EXIT
+                  trap 'exit 143' TERM INT # so the EXIT trap also runs when stopped
                   pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$out.tmp"
                   mv "$out.tmp" "$out"
                   echo "backup written: $out ($(wc -c < "$out") bytes)"
